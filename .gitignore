@@ -1,0 +1,8 @@
+bin/
+obj/
+.build/
+publish/
+*.zip
+.vs/
+*.user
+TestResults/

@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Overhead", "Overhead.csproj", "{99CC357B-B742-4356-9F9A-2DE84D52FB36}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Overhead.Tests", "tests\Overhead.Tests.csproj", "{3CC522FA-ECE3-4011-A0F3-70F9850EDAC4}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{99CC357B-B742-4356-9F9A-2DE84D52FB36}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{99CC357B-B742-4356-9F9A-2DE84D52FB36}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{99CC357B-B742-4356-9F9A-2DE84D52FB36}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{99CC357B-B742-4356-9F9A-2DE84D52FB36}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3CC522FA-ECE3-4011-A0F3-70F9850EDAC4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3CC522FA-ECE3-4011-A0F3-70F9850EDAC4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3CC522FA-ECE3-4011-A0F3-70F9850EDAC4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3CC522FA-ECE3-4011-A0F3-70F9850EDAC4}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
