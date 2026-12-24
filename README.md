@@ -63,3 +63,6 @@ These checks are read-only: XMP (DDR5 above 4800 MT/s), dual channel, Resizable 
 - Process trees are not shown. "Group by application" groups processes by executable name instead.
 - Session history is held in memory (30 min ring). Auto-logging writes CSV in batches of about 16 KB.
 - Hardware-dependent features have not been verified on the target hardware (i5-12400F / RTX 3070 Ti / B760M). Use Settings › Diagnostics › Scan sensors to see exactly what your machine exposes.
+
+## License
+MIT. See [LICENSE](LICENSE).
