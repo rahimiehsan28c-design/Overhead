@@ -239,8 +239,18 @@
 
                     <DataGrid ItemsSource="{Binding ProcessView}" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column"
                               GridLinesVisibility="None" Background="{StaticResource PanelColor}" RowBackground="{StaticResource PanelColor}"
-                              AlternatingRowBackground="#212121" Foreground="{StaticResource TextColor}" BorderBrush="{StaticResource BorderColor}"
+                              Foreground="{StaticResource TextColor}" BorderBrush="{StaticResource BorderColor}"
                               SelectionMode="Single" EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="Background" Value="{StaticResource PanelColor}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Safety}" Value="Red"><Setter Property="Background" Value="#221919"/><Setter Property="Foreground" Value="#9A9A9A"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Status}" Value="Idle · holds VRAM"><Setter Property="Background" Value="#1B2224"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSelected}" Value="True"><Setter Property="Background" Value="#16343A"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
                         <DataGrid.Resources>
                             <Style TargetType="DataGridCell">
                                 <Setter Property="BorderThickness" Value="0"/>
@@ -342,16 +352,43 @@
                         </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
+                                <TextBlock Text="STUTTER EXPLAINER (spikes in the last 2 min, newest first)" Style="{StaticResource H}"/>
+                                <TextBlock Text="No frame-time spikes recorded." Foreground="{StaticResource MutedColor}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers><DataTrigger Binding="{Binding Spikes.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <ItemsControl ItemsSource="{Binding Spikes}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,2">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="70"/><ColumnDefinition Width="60"/><ColumnDefinition Width="90"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                                <TextBlock Style="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource MutedColor}" Text="{Binding TimeText}"/>
+                                                <TextBlock Grid.Column="1" Style="{StaticResource Mono}" FontSize="12" Foreground="{StaticResource AmberColor}" Text="{Binding Ms}"/>
+                                                <TextBlock Grid.Column="2" Style="{StaticResource Mono}" FontSize="12" Text="{Binding Gpu, StringFormat=GPU {0}}"/>
+                                                <TextBlock Grid.Column="3" TextWrapping="Wrap" Text="{Binding Cause}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
                                 <TextBlock Text="A/B BENCHMARKS" Style="{StaticResource H}"/>
                                 <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedColor}" Text="Record the same 60–120 s route in game before and after each change (closing apps, XMP, undervolt, a setting). The first run is the baseline. Change one thing at a time."/>
                                 <StackPanel Orientation="Horizontal" Margin="0,8">
                                     <TextBox Width="200" Text="{Binding BenchmarkName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" ToolTip="Name this run, e.g. 'Undervolt 875mV'"/>
-                                    <Button Style="{StaticResource Btn}" Command="{Binding ToggleBenchmarkCommand}">
-                                        <Button.Content>
-                                            <TextBlock Text="Start / stop recording"/>
-                                        </Button.Content>
-                                    </Button>
-                                    <TextBlock Text="● REC" Foreground="{StaticResource DangerColor}" VerticalAlignment="Center" Visibility="{Binding IsRecording, Converter={StaticResource BoolVis}}" Margin="4,0,12,0"/>
+                                    <ComboBox Width="90" Margin="0,0,8,0" ItemsSource="{x:Static vm:MainViewModel.BenchDurations}" SelectedItem="{Binding BenchDuration}"
+                                              ToolTip="Run length in seconds (0 = stop manually). Same length every run makes results comparable."/>
+                                    <Button Style="{StaticResource Btn}" Content="Start / stop recording" Command="{Binding ToggleBenchmarkCommand}"/>
+                                    <TextBlock Foreground="{StaticResource DangerColor}" VerticalAlignment="Center" Visibility="{Binding IsRecording, Converter={StaticResource BoolVis}}" Margin="4,0,12,0" Style="{StaticResource Mono}" FontSize="13">
+                                        ● REC <Run Text="{Binding BenchCountdown, Mode=OneWay}"/>
+                                    </TextBlock>
+                                    <Button Style="{StaticResource Btn}" Content="Export CSV" Command="{Binding ExportBenchmarksCommand}"/>
                                     <Button Style="{StaticResource Btn}" Content="Clear" Command="{Binding ClearBenchmarksCommand}"/>
                                 </StackPanel>
                                 <DataGrid ItemsSource="{Binding Benchmarks}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="None"

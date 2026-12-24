@@ -136,6 +136,32 @@ public class DetectionTests
     }
 }
 
+public class SpikeTests
+{
+    private static readonly DateTime T0 = DateTime.Today;
+    private static Sample S(int sec, double shared) => new(T0.AddSeconds(sec), 20, 50, 60, 4000, 50, 80, 65, 1900, 200, 7000, 8192, shared, 12, 40, 0);
+
+    private static List<Frame> Base() => Enumerable.Range(0, 60).Select(i => new Frame(T0.AddSeconds(i * 0.033), 33, 30, null)).ToList();
+
+    [Fact]
+    public void SharedJump_IsVramOverflow()
+    {
+        var f = Base(); f.Add(new Frame(T0.AddSeconds(2.5), 120, 40, null));
+        var r = SpikeAnalyzer.Explain(f, new[] { S(1, 300), S(2, 300), S(3, 600) });
+        Assert.StartsWith("VRAM overflow", r.Single().Cause);
+    }
+
+    [Fact]
+    public void GpuIdle_IsCpuStall()
+    {
+        var f = Base(); f.Add(new Frame(T0.AddSeconds(2.5), 120, 20, null));
+        Assert.StartsWith("CPU/engine stall", SpikeAnalyzer.Explain(f, new[] { S(2, 300), S(3, 300) }).Single().Cause);
+    }
+
+    [Fact]
+    public void NoSpikes_WhenSteady() => Assert.Empty(SpikeAnalyzer.Explain(Base(), new[] { S(1, 300) }));
+}
+
 public class ChecklistTests
 {
     [Fact] public void Xmp_Off_AtJedec4800() => Assert.Equal(CheckState.Warn, Checklist.EvaluateXmp(new[] { new Checklist.Dimm(6000, 4800, 34, "A2"), new Checklist.Dimm(6000, 4800, 34, "B2") }).Item1);

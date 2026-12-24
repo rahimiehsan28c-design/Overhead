@@ -36,6 +36,10 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _shortVerdict = "No frame data";
     [ObservableProperty] private bool _overlayVisible;
     private DateTime? _benchStart;
+    public static int[] BenchDurations { get; } = { 0, 30, 60, 90, 120 };
+    [ObservableProperty] private int _benchDuration = 90;
+    [ObservableProperty] private string _benchCountdown = "";
+    public ObservableCollection<SpikeInfo> Spikes { get; } = new();
 
     public ObservableCollection<CheckItem> Checks { get; } = new();
     public ObservableCollection<BenchmarkResult> Benchmarks { get; } = new();
@@ -111,6 +115,7 @@ public partial class MainViewModel : ObservableObject
         StartMonitoring();
         _ = RefreshProcessesAsync();
         _ = RunChecklist();
+        foreach (var b in BenchmarkStore.Load()) Benchmarks.Add(b);
     }
 
     private int Interval => GameRunning && SelectedProfile?.LowOverheadMode == true ? Math.Max(5000, Settings.PollingMs) : Settings.PollingMs;
@@ -132,6 +137,7 @@ public partial class MainViewModel : ObservableObject
             {
                 var m = await Task.Run(BuildMetrics, ct);
                 Record(m);
+                TickBenchmark();
                 if (UiVisible || OverlayVisible) { Metrics = m; UpdateUi(m); }
                 if (_tick % 5 == 0) CheckGame();
                 if (UiVisible && !GameRunning && _tick % Math.Max(1, 2000 / Settings.PollingMs) == 0) await RefreshProcessesAsync();
@@ -231,6 +237,8 @@ public partial class MainViewModel : ObservableObject
             var findings = BottleneckAnalyzer.Analyze(win, Settings.CpuTempWarn, Settings.GpuTempWarn, fs);
             Bottlenecks = string.Join("\n\n", findings) + (fs == null ? "\n\nFrame telemetry: not capturing (Performance tab)." : "");
             if (fs != null) FrameVerdict = findings[0];
+            var sp = SpikeAnalyzer.Explain(_frames.Since(DateTime.Now.AddMinutes(-2)), win);
+            if (sp.Count != Spikes.Count || (sp.Count > 0 && sp[0].Time != Spikes[0].Time)) { Spikes.Clear(); foreach (var x in sp) Spikes.Add(x); }
             ShortVerdict = fs == null ? (_frames.Running ? "Waiting for frames…" : "Frame capture off") : findings[0].Split(" — ")[0];
             OcText = BuildOcText(m);
         }
@@ -614,10 +622,11 @@ public partial class MainViewModel : ObservableObject
         if (!IsRecording)
         {
             if (!_frames.Running) { MessageBox.Show("Start frame capture first (game must be running).", "Overhead"); return; }
-            _benchStart = DateTime.Now; IsRecording = true; StatusMessage = $"Recording benchmark '{BenchmarkName}'…";
+            _benchStart = DateTime.Now; IsRecording = true;
+            StatusMessage = $"Recording benchmark '{BenchmarkName}'" + (BenchDuration > 0 ? $" for {BenchDuration}s…" : "… press again to stop");
             return;
         }
-        IsRecording = false;
+        IsRecording = false; BenchCountdown = "";
         var start = _benchStart ?? DateTime.Now;
         var s = FrameSummary.From(_frames.Since(start));
         if (s == null) { StatusMessage = "Benchmark too short (need ≥20 frames)"; return; }
@@ -632,10 +641,38 @@ public partial class MainViewModel : ObservableObject
             b = b with { Delta = $"{dA:+0.0;-0.0}% avg, {dL:+0.0;-0.0}% 1% low" + (Math.Abs(dA) < 3 ? " (within ~3% run-to-run noise)" : "") };
         }
         Benchmarks.Add(b);
+        BenchmarkStore.Save(Benchmarks);
         StatusMessage = $"Benchmark '{BenchmarkName}': {s.AvgFps:0.0} FPS avg, {s.Low1Fps:0.0} 1% low over {s.Seconds:0}s";
     }
 
-    [RelayCommand] private void ClearBenchmarks() => Benchmarks.Clear();
+    [RelayCommand]
+    private void ClearBenchmarks()
+    {
+        if (Benchmarks.Count > 0 && MessageBox.Show($"Delete all {Benchmarks.Count} saved benchmark runs?", "Overhead", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        Benchmarks.Clear(); BenchmarkStore.Save(Benchmarks);
+    }
+
+    [RelayCommand]
+    private void ExportBenchmarks()
+    {
+        try
+        {
+            Directory.CreateDirectory(Settings.CsvDir);
+            var path = Path.Combine(Settings.CsvDir, $"benchmarks_{DateTime.Now:yyyyMMdd_HHmmss}.csv");
+            File.WriteAllLines(path, Benchmarks.Select(b => string.Join(",", $"\"{b.Name}\"", b.Time.ToString("o"), b.Fps, b.Low, b.Rendered, b.GpuBound, b.S.Spikes, $"{b.S.Seconds:0}", $"\"{b.Delta}\""))
+                .Prepend("name,time,avg_fps,low1_fps,rendered_fps,gpu_bound,spikes,seconds,vs_baseline"));
+            StatusMessage = $"Exported {Benchmarks.Count} runs to {path}";
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Export failed"); }
+    }
+
+    private void TickBenchmark()
+    {
+        if (!IsRecording || BenchDuration <= 0 || _benchStart is not DateTime st) return;
+        var left = BenchDuration - (DateTime.Now - st).TotalSeconds;
+        BenchCountdown = left > 0 ? $"{left:0}s left" : "";
+        if (left <= 0) ToggleBenchmark();
+    }
 
     [RelayCommand]
     private async Task RunChecklist()

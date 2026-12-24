@@ -109,7 +109,7 @@ public class ProcessService
                 var g = gpu.GetValueOrDefault(p.Id);
                 var (safety, reason) = ProcessClassifier.Classify(p.ProcessName, q.Path, session, q.Critical, protect, close, games);
                 list.Add(new ProcData(key, p.ProcessName, q.Path, ws, g.DedicatedMb, g.SharedMb, g.UtilPct, cpu, disk,
-                    q.Path == null ? "Limited access" : "Running", safety, reason));
+                    q.Path == null ? "Limited access" : dt > 0 && g.DedicatedMb >= 100 && g.UtilPct < 0.5 ? "Idle · holds VRAM" : "Running", safety, reason));
             }
         }
         _prev = next;

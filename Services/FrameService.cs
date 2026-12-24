@@ -114,6 +114,57 @@ public sealed class FrameService : IDisposable
     public void Dispose() => Stop();
 }
 
+public static class BenchmarkStore
+{
+    private static string FilePath => Path.Combine(Path.GetDirectoryName(AppSettings.DefaultPath)!, "benchmarks.json");
+    public static List<BenchmarkResult> Load()
+    {
+        try { return System.Text.Json.JsonSerializer.Deserialize<List<BenchmarkResult>>(File.ReadAllText(FilePath)) ?? new(); }
+        catch { return new(); }
+    }
+    public static void Save(IEnumerable<BenchmarkResult> runs)
+    {
+        try { Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!); File.WriteAllText(FilePath, System.Text.Json.JsonSerializer.Serialize(runs.ToList())); }
+        catch { }
+    }
+}
+
+public record SpikeInfo(DateTime Time, double FrameMs, double? GpuBusyMs, string Cause)
+{
+    public string TimeText => Time.ToString("HH:mm:ss");
+    public string Ms => $"{FrameMs:0} ms";
+    public string Gpu => GpuBusyMs?.ToString("0.0") + (GpuBusyMs.HasValue ? " ms" : "n/a");
+}
+
+public static class SpikeAnalyzer
+{
+    /// <summary>Explains each frame-time spike using the GPU busy time of that frame and the telemetry sample around it.</summary>
+    public static List<SpikeInfo> Explain(IReadOnlyList<Frame> frames, IReadOnlyList<Sample> samples, int max = 15)
+    {
+        var r = new List<SpikeInfo>();
+        if (frames.Count < 20) return r;
+        double median = frames.Select(f => f.FrameMs).OrderBy(x => x).ElementAt(frames.Count / 2);
+        foreach (var f in frames.Where(f => f.FrameMs > 2 * median && f.FrameMs > median + 8).TakeLast(max))
+        {
+            int i = -1;
+            for (int k = samples.Count - 1; k >= 0; k--) if (samples[k].Time <= f.Time.AddSeconds(1)) { i = k; break; }
+            string cause;
+            var s = i >= 0 ? samples[i] : null;
+            double sharedJump = i > 0 && !double.IsNaN(samples[i].SharedUsed) && !double.IsNaN(samples[i - 1].SharedUsed) ? samples[i].SharedUsed - samples[i - 1].SharedUsed : 0;
+            if (sharedJump > 50)
+                cause = $"VRAM overflow — shared GPU memory jumped {sharedJump:N0} MB (textures paged to system RAM)";
+            else if (f.GpuBusyMs is double gb && gb < 0.5 * f.FrameMs)
+                cause = $"CPU/engine stall — GPU idle most of the frame" + (s != null && !double.IsNaN(s.MaxThread) ? $", busiest thread {s.MaxThread:0}%" : "") + " (asset streaming, shader compile or game logic)";
+            else if (f.GpuBusyMs is double gb2 && gb2 >= 0.9 * f.FrameMs)
+                cause = "GPU work spike — the GPU was busy the whole frame (heavy effect or scene change)";
+            else cause = "Unclear — no single signal stands out";
+            r.Add(new SpikeInfo(f.Time, f.FrameMs, f.GpuBusyMs, cause));
+        }
+        r.Reverse(); // newest first
+        return r;
+    }
+}
+
 public record BenchmarkResult(string Name, DateTime Time, FrameSummary S, double? AvgCpuTemp, double? AvgGpuTemp, double? PeakVramMb)
 {
     public string Label => $"{Name} ({Time:HH:mm})";
